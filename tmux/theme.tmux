@@ -59,6 +59,9 @@ main() {
   file="$CURRENT_DIR/theme/$THEME.tmux"
 
   if [[ -f "$file" ]]; then
+    # 清除外部配置或插件残留的页签样式属性（如 underscore），避免影响 Powerline 渲染
+    setw "window-status-style" "none"
+    setw "window-status-current-style" "none"
     # shellcheck source=/dev/null
     source "$file"
   else
