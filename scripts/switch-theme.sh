@@ -1,6 +1,34 @@
 #!/usr/bin/env bash
 
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
+
 BACKGROUND="$1"
+
+# 通知 Kitty 重载配置
+function reload_kitty() {
+  pkill -USR1 -x kitty 2>/dev/null || true
+}
+
+# 通知所有活跃的 Neovim 实例切换背景
+function reload_neovim() {
+  local nvim_cmd="$1"
+  command -v nvim >/dev/null 2>&1 || return 0
+
+  local nvim_tmpdir="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp)}"
+  local nvim_user="${USER:-$(id -un)}"
+  find "${nvim_tmpdir%/}/nvim.${nvim_user}" -name "nvim.*.0" -type s 2>/dev/null | while read -r socket; do
+    # 使用 --remote-send 发送按键序列
+    # 2>/dev/null 屏蔽掉可能因为 socket 刚关闭导致的报错
+    nvim --server "$socket" --remote-send "$nvim_cmd" 2>/dev/null &
+  done
+}
+
+# 仅在 Tmux server 运行时重载配置
+function reload_tmux() {
+  if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1; then
+    tmux source-file ~/.tmux.conf \; display-message "Config reloaded..."
+  fi
+}
 
 # 切换 macOS Terminal.app 的 Gruvbox 主题
 function switch_terminal_theme() {
@@ -74,7 +102,7 @@ if [[ $BACKGROUND == "light" ]]; then
   sed -i '' 's|^include ~/.config/kitty/kitty-themes/themes/gruvbox-dark.conf|# include ~/.config/kitty/kitty-themes/themes/gruvbox-dark.conf|g' ~/.config/kitty/kitty.conf
   sed -i '' 's|^# include ~/.config/kitty/kitty-themes/themes/gruvbox-light.conf|include ~/.config/kitty/kitty-themes/themes/gruvbox-light.conf|g' ~/.config/kitty/kitty.conf
   # 让 Kitty 自动重载配置 (发送 USR1 信号给所有 kitty 进程)
-  kill -SIGUSR1 $(pgrep -a kitty | awk '{print $1}') 2>/dev/null
+  reload_kitty
 
   # neovim
   # 发送给 Neovim 的指令：切换到亮色
@@ -114,13 +142,7 @@ if [[ $BACKGROUND == "light" ]]; then
   # done
 
   # 查找并遍历所有活跃的 Neovim Sockets
-  # macOS 的临时目录在 $TMPDIR，通常是 /var/folders/...
-  # 我们查找名为 nvim.*.0 的 socket 文件
-  find "${TMPDIR:-/tmp}/nvim.richard" -name "nvim.*.0" -type s 2>/dev/null | while read -r socket; do
-      # 使用 --remote-send 发送按键序列
-      # 2>/dev/null 屏蔽掉可能因为 socket 刚关闭导致的报错
-      nvim --server "$socket" --remote-send "$NVIM_CMD" 2>/dev/null &
-  done
+  reload_neovim "$NVIM_CMD"
 
   # Tmux
   # sed -i '' 's/^set -g @theme-style "night"/# set -g @theme-style "night"/g' ~/.tmux.conf
@@ -128,7 +150,7 @@ if [[ $BACKGROUND == "light" ]]; then
 
   sed -i '' 's/^set -g @theme-background "dark"/# set -g @theme-background "dark"/g' ~/.tmux.conf
   sed -i '' 's/^# set -g @theme-background "light"/set -g @theme-background "light"/g' ~/.tmux.conf
-  tmux source-file ~/.tmux.conf \; display-message "Config reloaded..."
+  reload_tmux
 
   # Terminal.app
   switch_terminal_theme light || \
@@ -149,7 +171,7 @@ elif [[ $BACKGROUND == "dark" ]]; then
   sed -i '' 's|^# include ~/.config/kitty/kitty-themes/themes/gruvbox-dark.conf|include ~/.config/kitty/kitty-themes/themes/gruvbox-dark.conf|g' ~/.config/kitty/kitty.conf
 
   # 让 Kitty 自动重载配置
-  kill -SIGUSR1 $(pgrep -a kitty | awk '{print $1}') 2>/dev/null
+  reload_kitty
 
   # neovim
   # 发送给 Neovim 的指令：切换到暗色
@@ -190,13 +212,7 @@ elif [[ $BACKGROUND == "dark" ]]; then
   # done
 
   # 查找并遍历所有活跃的 Neovim Sockets
-  # macOS 的临时目录在 $TMPDIR，通常是 /var/folders/...
-  # 我们查找名为 nvim.*.0 的 socket 文件
-  find "${TMPDIR:-/tmp}/nvim.richard" -name "nvim.*.0" -type s 2>/dev/null | while read -r socket; do
-      # 使用 --remote-send 发送按键序列
-      # 2>/dev/null 屏蔽掉可能因为 socket 刚关闭导致的报错
-      nvim --server "$socket" --remote-send "$NVIM_CMD" 2>/dev/null &
-  done
+  reload_neovim "$NVIM_CMD"
 
   # Tmux
   # sed -i '' 's/^set -g @theme-style "day"/# set -g @theme-style "day"/g' ~/.tmux.conf
@@ -205,7 +221,7 @@ elif [[ $BACKGROUND == "dark" ]]; then
   sed -i '' 's/^set -g @theme-background "light"/# set -g @theme-background "light"/g' ~/.tmux.conf
   sed -i '' 's/^# set -g @theme-background "dark"/set -g @theme-background "dark"/g' ~/.tmux.conf
 
-  tmux source-file ~/.tmux.conf \; display-message "Config reloaded..."
+  reload_tmux
 
   # Terminal.app
   switch_terminal_theme dark || \

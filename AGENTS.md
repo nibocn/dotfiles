@@ -56,7 +56,7 @@
 
 ### 3.1 系统明暗主题自动切换链路
 
-1. `scripts/auto_switch_theme.sh`：每 10 秒通过 `osascript` 查询 macOS `dark mode` 状态，变化时调用同目录的 `scripts/switch-theme.sh dark|light`。
+1. `scripts/auto_switch_theme.sh`：通过 macOS `launchd` LaunchAgent（`WatchPaths` 监听 `~/Library/Preferences/.GlobalPreferences.plist` + `RunAtLoad`）实现零常驻进程的事件驱动触发，使用 `defaults read -g AppleInterfaceStyle` 比对缓存状态（`~/.local/state/auto-switch-theme.mode`），仅在外观真正变化时调用同目录的 `scripts/switch-theme.sh dark|light`；支持 `install` / `uninstall` / `status` / `--force` 子命令管理服务。
 2. `scripts/switch-theme.sh`：使用 macOS BSD `sed -i ''` 原地切换注释并重载多个工具，**强依赖以下约定**：
    - **Kitty**：匹配 `~/.config/kitty/kitty.conf` 中的 `include ~/.config/kitty/kitty-themes/themes/gruvbox-{dark,light}.conf`，并向 `kitty` 进程发送 `SIGUSR1` 重载。
    - **Zsh & Neovim**：切换 `~/.zshrc` 中的 `export NVIM_BG={dark,light}`、写入 `/tmp/nvim_variant`，并遍历 `${TMPDIR:-/tmp}/nvim.richard` 下的 `nvim.*.0` socket 发送 `--remote-send "<Esc>:set background=..."`。
