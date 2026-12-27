@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
+# Forest Night theme for Tmux
+#   @theme-background: dark（仅暗色，light 自动回退到 dark）
+#   @theme-style:      default (默认)
 
-bg_color="#3c474d"
-fg_color="#586268"
+resolve_colors() {
+  local background="${THEME_BACKGROUND:-dark}"
+  local style="${THEME_STYLE:-default}"
 
-tmux_set() {
-  local option=$1
-  local value=$2
-
-  tmux set-option -gq "$option" "$value"
+  case "$background" in
+    dark|light|*)
+      case "$style" in
+        default|*)
+          bg_color="#3c474d"
+          fg_color="#586268"
+          ;;
+      esac
+      ;;
+  esac
 }
 
-setw() {
-  local option=$1
-  local value=$2
-
-  tmux set-window-option -gq "$option" "$value"
-}
+resolve_colors
 
 #+---------+
 #+ Options +
@@ -45,7 +49,7 @@ tmux_set "display-panes-active-colour" "brightblack"
 setw "clock-mode-colour" "blue"
 
 # bell
-# set-window-option -g window-status-bell-style bg=black,fg=cyan
+# setw "window-status-bell-style" "bg=black,fg=cyan"
 
 #+----------+
 #+ Messages +
@@ -61,7 +65,9 @@ tmux_set "status-left" "#{?client_prefix,#[fg=$bg_color]#[bg=magenta] #S #[fg=ma
 
 tmux_set "status-right" "#{?pane_in_mode,#[fg=yellow]#[bg=$bg_color]#[fg=$bg_color]#[bg=yellow] Copy #[fg=$bg_color]#[bg=yellow],}#[fg=$fg_color,bg=$bg_color]#[fg=white,bg=$fg_color] %a %m-%d %H:%M "
 
-# #+--- Windows ---+
+#+--- Windows ---+
 tmux_set "window-status-format" "#[fg=$bg_color,bg=$fg_color] #[fg=white,bg=$fg_color]#I #[fg=white,bg=$fg_color] #[fg=white,bg=$fg_color]#W #F #[fg=$fg_color,bg=$bg_color]"
+
 tmux_set "window-status-current-format" "#[fg=$bg_color,bg=blue] #[fg=$bg_color,bg=blue]#I #[fg=$bg_color,bg=blue,nobold] #[fg=$bg_color,bg=blue]#W #F #[fg=blue,bg=$bg_color]"
-# tmux_set -g window-status-separator ""
+
+tmux_set "window-status-separator" ""

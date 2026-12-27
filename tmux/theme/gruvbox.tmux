@@ -1,79 +1,51 @@
 #!/usr/bin/env bash
+# Gruvbox Material theme for Tmux
+#   @theme-background: dark | light
+#   @theme-style:
+#     dark  -> default (默认) | soft | hard
+#     light -> default (默认) | soft | hard
 
-theme_option="@theme"
-default_theme="gruvbox"
+resolve_colors() {
+  local background="${THEME_BACKGROUND:-dark}"
+  local style="${THEME_STYLE:-default}"
 
-background_option="@theme-background"
-default_background="dark"
-
-style_option="@theme-style"
-default_style="default"
-
-# dark default
-bg_color="#32302f"
-fg_color="#5a524d"
-
-
-get_tmux_option() {
-  local option_name="$1"
-  local default_value="$2"
-
-  local option_value
-  option_value="$(tmux show-option -gqv "$option_name")"
-
-  if [[ -z "$option_value" ]]; then
-    echo "$default_value"
-  else
-    echo "$option_value"
-  fi
+  case "$background" in
+    light)
+      case "$style" in
+        soft)
+          bg_color="#ebdbb4"
+          fg_color="#dac9a7"
+          ;;
+        hard)
+          bg_color="#f3eac9"
+          fg_color="#eee0b9"
+          ;;
+        default|*)
+          bg_color="#f2e5be"
+          fg_color="#e5d5af"
+          ;;
+      esac
+      ;;
+    dark|*)
+      case "$style" in
+        soft)
+          bg_color="#3c3836"
+          fg_color="#665c55"
+          ;;
+        hard)
+          bg_color="#282828"
+          fg_color="#504945"
+          ;;
+        default|*)
+          bg_color="#32302f"
+          fg_color="#5a524d"
+          ;;
+      esac
+      ;;
+  esac
 }
 
-tmux_set() {
-  local option=$1
-  local value=$2
-
-  tmux set-option -gq "$option" "$value"
-}
-
-setw() {
-  local option=$1
-  local value=$2
-
-  tmux set-window-option -gq "$option" "$value"
-}
-
-diff_custom() {
-  local background
-  local style
-  background="$(get_tmux_option "$background_option" "$default_background")"
-  style="$(get_tmux_option "$style_option" "$default_style")"
-  if [[ $background == "dark" ]]; then
-    if [[ $style == "default" ]]; then
-      bg_color="#32302f"
-      fg_color="#5a524d"
-    elif [[ $style == "soft" ]]; then
-      bg_color="#3c3836"
-      fg_color="#665c55"
-    elif [[ $style == "hard" ]]; then
-      bg_color="#282828"
-      fg_color="#504945"
-    fi
-  else
-    if [[ $style == "default" ]]; then
-      bg_color="#f2e5be"
-      fg_color="#e5d5af"
-    elif [[ $style == "soft" ]]; then
-      bg_color="#ebdbb4"
-      fg_color="#dac9a7"
-    elif [[ $style == "hard" ]]; then
-      bg_color="#f3eac9"
-      fg_color="#eee0b9"
-    fi
-
-  fi
-}
-
-diff_custom
+resolve_colors
 
 #+---------+
 #+ Options +

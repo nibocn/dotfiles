@@ -1,79 +1,51 @@
 #!/usr/bin/env bash
+# Everforest theme for Tmux
+#   @theme-background: dark | light
+#   @theme-style:
+#     dark  -> default (默认) | soft | hard
+#     light -> default (默认) | soft | hard
 
-theme_option="@theme"
-default_theme="everforest"
+resolve_colors() {
+  local background="${THEME_BACKGROUND:-dark}"
+  local style="${THEME_STYLE:-default}"
 
-background_option="@theme-background"
-default_background="dark"
-
-style_option="@theme-style"
-default_style="default"
-
-# dark default
-bg_color="#374247"
-fg_color="#4a555b"
-
-
-get_tmux_option() {
-  local option_name="$1"
-  local default_value="$2"
-
-  local option_value
-  option_value="$(tmux show-option -gqv "$option_name")"
-
-  if [[ -z "$option_value" ]]; then
-    echo "$default_value"
-  else
-    echo "$option_value"
-  fi
+  case "$background" in
+    light)
+      case "$style" in
+        soft)
+          bg_color="#eeead6"
+          fg_color="#e0ddcb"
+          ;;
+        hard)
+          bg_color="#f7f4e2"
+          fg_color="#e9e7d4"
+          ;;
+        default|*)
+          bg_color="#f2efdc"
+          fg_color="#e4e1cd"
+          ;;
+      esac
+      ;;
+    dark|*)
+      case "$style" in
+        soft)
+          bg_color="#3c474d"
+          fg_color="#505a60"
+          ;;
+        hard)
+          bg_color="#323c41"
+          fg_color="#445055"
+          ;;
+        default|*)
+          bg_color="#374247"
+          fg_color="#4a555b"
+          ;;
+      esac
+      ;;
+  esac
 }
 
-tmux_set() {
-  local option=$1
-  local value=$2
-
-  tmux set-option -gq "$option" "$value"
-}
-
-setw() {
-  local option=$1
-  local value=$2
-
-  tmux set-window-option -gq "$option" "$value"
-}
-
-diff_custom() {
-  local background
-  local style
-  background="$(get_tmux_option "$background_option" "$default_background")"
-  style="$(get_tmux_option "$style_option" "$default_style")"
-  if [[ $background == "dark" ]]; then
-    if [[ $style == "default" ]]; then
-      bg_color="#374247"
-      fg_color="#4a555b"
-    elif [[ $style == "soft" ]]; then
-      bg_color="#3c474d"
-      fg_color="#505a60"
-    elif [[ $style == "hard" ]]; then
-      bg_color="#323c41"
-      fg_color="#445055"
-    fi
-  else
-    if [[ $style == "default" ]]; then
-      bg_color="#f2efdc"
-      fg_color="#e4e1cd"
-    elif [[ $style == "soft" ]]; then
-      bg_color="#eeead6"
-      fg_color="#e0ddcb"
-    elif [[ $style == "hard" ]]; then
-      bg_color="#f7f4e2"
-      fg_color="#e9e7d4"
-    fi
-
-  fi
-}
-
-diff_custom
+resolve_colors
 
 #+---------+
 #+ Options +
@@ -125,4 +97,3 @@ tmux_set "window-status-format" "#[fg=$bg_color,bg=$fg_color] #[fg=LightSlate
 tmux_set "window-status-current-format" "#[fg=$bg_color,bg=DarkGray] #[fg=black,bg=DarkGray]#I #[fg=black,bg=DarkGray] #[fg=black,bg=DarkGray]#W #F #[fg=DarkGray,bg=$bg_color]"
 
 tmux_set "window-status-separator" ""
-

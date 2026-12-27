@@ -1,59 +1,37 @@
 #!/usr/bin/env bash
+# Sonokai theme for Tmux
+#   @theme-background: dark（仅暗色，light 自动回退到 dark）
+#   @theme-style:      default (同 atlantis) | atlantis | shusia | andromeda | maia
 
-style_option="@theme-style"
-default_style="atlantis"
+resolve_colors() {
+  local background="${THEME_BACKGROUND:-dark}"
+  local style="${THEME_STYLE:-default}"
 
-# shusia
-bg_color="#343136"
-fg_color="#49464e"
-
-get_tmux_option() {
-  local option_name="$1"
-  local default_value="$2"
-
-  local option_value
-  option_value="$(tmux show-option -gqv "$option_name")"
-
-  if [[ -z "$option_value" ]]; then
-    echo "$default_value"
-  else
-    echo "$option_value"
-  fi
+  case "$background" in
+    dark|light|*)
+      case "$style" in
+        shusia)
+          bg_color="#343136"
+          fg_color="#49464e"
+          ;;
+        andromeda)
+          bg_color="#2f323e"
+          fg_color="#404555"
+          ;;
+        maia)
+          bg_color="#2e383e"
+          fg_color="#424b53"
+          ;;
+        atlantis|default|*)
+          bg_color="#303541"
+          fg_color="#434c5b"
+          ;;
+      esac
+      ;;
+  esac
 }
 
-tmux_set() {
-  local option=$1
-  local value=$2
-
-  tmux set-option -gq "$option" "$value"
-}
-
-setw() {
-  local option=$1
-  local value=$2
-
-  tmux set-window-option -gq "$option" "$value"
-}
-
-diff_custom() {
-  local style
-  style="$(get_tmux_option "$style_option" "$default_style")"
-  if [[ $style == "shusia" ]]; then
-    bg_color="#343136"
-    fg_color="#49464e"
-  elif [[ $style == "andromeda" ]]; then
-    bg_color="#2f323e"
-    fg_color="#404555"
-  elif [[ $style == "atlantis" ]]; then
-    bg_color="#303541"
-    fg_color="#434c5b"
-  elif [[ $style == "maia" ]]; then
-    bg_color="#2e383e"
-    fg_color="#424b53"
-  fi
-}
-
-diff_custom
+resolve_colors
 
 #+---------+
 #+ Options +
@@ -103,4 +81,5 @@ tmux_set "status-right" "#{?pane_in_mode,#[fg=blue]#[bg=$bg_color]#[fg=black]
 tmux_set "window-status-format" "#[fg=$bg_color,bg=$fg_color] #[fg=white,bg=$fg_color]#I #[fg=white,bg=$fg_color] #[fg=white,bg=$fg_color]#W #F #[fg=$fg_color,bg=$bg_color]"
 
 tmux_set "window-status-current-format" "#[fg=$bg_color,bg=cyan] #[fg=black,bg=cyan]#I #[fg=black,bg=cyan] #[fg=black,bg=cyan]#W #F #[fg=cyan,bg=$bg_color]"
+
 tmux_set "window-status-separator" ""
