@@ -7,10 +7,13 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PA
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 SWITCH_SCRIPT="$SCRIPT_DIR/switch-theme.sh"
+WATCHER_SRC="$SCRIPT_DIR/appearance-watcher.swift"
 
 AGENT_LABEL="com.richard.auto-switch-theme"
 PLIST_PATH="$HOME/Library/LaunchAgents/${AGENT_LABEL}.plist"
 LOG_PATH="$HOME/Library/Logs/auto-switch-theme.log"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/auto-switch-theme"
+WATCHER_BIN="$DATA_DIR/appearance-watcher"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
 STATE_FILE="$STATE_DIR/auto-switch-theme.mode"
 LOCK_DIR="${TMPDIR:-/tmp}/auto-switch-theme-${USER:-$(id -un)}.lock"
@@ -80,13 +83,34 @@ sync_theme() {
   printf '%s\n' "$current_mode" > "$STATE_FILE"
 }
 
-# 安装并启用 macOS LaunchAgent（基于 WatchPaths 事件驱动，零常驻进程）
+# 编译原生 Swift 外观监听器（监听 AppleInterfaceThemeChangedNotification）
+build_watcher() {
+  if [[ ! -f "$WATCHER_SRC" ]]; then
+    echo "缺少监听器源码: $WATCHER_SRC" >&2
+    return 1
+  fi
+
+  if ! command -v swiftc >/dev/null 2>&1; then
+    echo "未找到 swiftc，请先安装 Xcode Command Line Tools: xcode-select --install" >&2
+    return 1
+  fi
+
+  mkdir -p "$DATA_DIR"
+  local tmp_bin="${WATCHER_BIN}.tmp.$$"
+  swiftc -O "$WATCHER_SRC" -o "$tmp_bin"
+  chmod +x "$tmp_bin"
+  mv -f "$tmp_bin" "$WATCHER_BIN"
+}
+
+# 安装并启用 macOS LaunchAgent（基于原生 DistributedNotification 实时监听）
 install_agent() {
   local uid_num
   uid_num="$(id -u)"
 
   chmod +x "$SCRIPT_PATH"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+
+  build_watcher
 
   cat > "$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -97,14 +121,13 @@ install_agent() {
   <string>${AGENT_LABEL}</string>
   <key>ProgramArguments</key>
   <array>
+    <string>${WATCHER_BIN}</string>
     <string>${SCRIPT_PATH}</string>
     <string>run</string>
   </array>
-  <key>WatchPaths</key>
-  <array>
-    <string>${HOME}/Library/Preferences/.GlobalPreferences.plist</string>
-  </array>
   <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
   <true/>
   <key>ThrottleInterval</key>
   <integer>1</integer>
@@ -127,6 +150,7 @@ EOF
   /bin/launchctl bootstrap "gui/${uid_num}" "$PLIST_PATH"
 
   echo "已安装并启用 LaunchAgent: $PLIST_PATH"
+  echo "监听器二进制: $WATCHER_BIN"
   echo "日志文件: $LOG_PATH"
 }
 
@@ -136,26 +160,29 @@ uninstall_agent() {
   uid_num="$(id -u)"
 
   /bin/launchctl bootout "gui/${uid_num}/${AGENT_LABEL}" 2>/dev/null || true
-  rm -f "$PLIST_PATH"
+  rm -f "$PLIST_PATH" "$WATCHER_BIN"
+  rmdir "$DATA_DIR" 2>/dev/null || true
 
   echo "已卸载 LaunchAgent: $AGENT_LABEL"
 }
 
 # 查看当前状态与日志
 status_agent() {
-  local uid_num current_mode cached_mode="none"
+  local uid_num current_mode cached_mode="none" watcher_pid=""
   uid_num="$(id -u)"
   current_mode="$(get_appearance_mode)"
   if [[ -f "$STATE_FILE" ]]; then
     cached_mode="$(cat "$STATE_FILE" 2>/dev/null || echo 'none')"
   fi
+  watcher_pid="$(pgrep -f "^${WATCHER_BIN}( |$)" 2>/dev/null | head -n 1 || true)"
 
   echo "当前系统外观: $current_mode"
   echo "上次同步状态: $cached_mode ($STATE_FILE)"
   echo "LaunchAgent 文件: $PLIST_PATH"
+  echo "监听器二进制: $WATCHER_BIN"
 
   if /bin/launchctl print "gui/${uid_num}/${AGENT_LABEL}" >/dev/null 2>&1; then
-    echo "LaunchAgent 状态: 已加载"
+    echo "LaunchAgent 状态: 已加载${watcher_pid:+ (PID: $watcher_pid)}"
   else
     echo "LaunchAgent 状态: 未加载"
   fi
@@ -173,7 +200,7 @@ usage() {
 命令:
   run         检查当前系统外观，仅在变化时切换主题（默认，供 launchd 调用）
   --force     忽略缓存状态，强制按当前系统外观同步一次主题
-  install     生成并加载 LaunchAgent（登录自启 + 系统外观变化实时触发）
+  install     编译监听器并安装 LaunchAgent（登录自启 + 实时监听系统外观变化）
   uninstall   卸载并移除 LaunchAgent
   status      查看 LaunchAgent 状态、当前外观与最近日志
   -h, --help  显示帮助信息

@@ -2,9 +2,9 @@
 
 ## 系统明暗主题自动切换
 
-由 `auto_switch_theme.sh` 与 `switch-theme.sh` 配合完成：
+由 `appearance-watcher.swift`、`auto_switch_theme.sh` 与 `switch-theme.sh` 配合完成：
 
-- **触发机制**：通过 macOS 原生 `launchd` LaunchAgent（`WatchPaths` 监听 `~/Library/Preferences/.GlobalPreferences.plist` + `RunAtLoad`）实现零常驻进程的事件驱动触发。
+- **触发机制**：在 `install` 时使用系统自带 `swiftc` 编译极简原生监听器（订阅 `AppleInterfaceThemeChangedNotification` 分布式通知），并由 macOS `launchd` LaunchAgent（`RunAtLoad` + `KeepAlive`）托管，系统切换外观时毫秒级触发（避免 `WatchPaths` 等待 `cfprefsd` 延迟落盘）。
 - **状态比对**：使用 `defaults read -g AppleInterfaceStyle` 检测系统外观，并与缓存状态文件比对，仅在明暗状态真正变化时调用 `switch-theme.sh`。
 - **联动范围**：Kitty、Zsh（`NVIM_BG`）、Neovim（所有活跃 socket）、Tmux 以及 macOS Terminal.app。
 
@@ -43,8 +43,9 @@ pkill -f auto_switch_theme.sh
 | 用途 | 路径 |
 | :--- | :--- |
 | LaunchAgent 配置 | `~/Library/LaunchAgents/com.richard.auto-switch-theme.plist` |
+| 监听器二进制 | `~/.local/share/auto-switch-theme/appearance-watcher` |
 | 运行日志 | `~/Library/Logs/auto-switch-theme.log` |
 | 状态缓存文件 | `~/.local/state/auto-switch-theme.mode` |
 
-- 安装后在「系统设置 → 通用 → 登录项与扩展 → Background App Activity」中会显示为 `auto_switch_theme.sh`。
-- 如需更新 plist 配置，重新执行 `~/.local/dotfiles/scripts/auto_switch_theme.sh install` 即可自动覆盖并重新加载。
+- 安装后在「系统设置 → 通用 → 登录项与扩展 → Background App Activity」中会显示为 `appearance-watcher`。
+- 如需更新监听器或 plist 配置，重新执行 `~/.local/dotfiles/scripts/auto_switch_theme.sh install` 即可自动重新编译、覆盖并重新加载。
