@@ -73,7 +73,7 @@
 ### 3.3 多显示器与硬件脚本依赖
 
 - `aerospace/aerospace.toml` 强依赖外接显示器名称（`Built-in Retina Display`、`LG ULTRAGEAR`、`RTK UHD HDR`、`U2790B`、`LG HDR 4K`）进行 workspace `1-5` / `6-9` 分配。
-- `scripts/lg-switch.sh` 依赖 `betterdisplaycli` 与 `SwitchAudioSource`（`brew install switchaudio-osx`），通过状态文件 `~/.lg-display-mode` 在 `mac`（DP1）/ `ps4`（HDMI1）/ `switch`（HDMI2）之间切换显示输入源与音频输出。
+- `scripts/lg-switch.sh` 依赖 `m1ddc`（`brew install m1ddc`）、`SwitchAudioSource`（`brew install switchaudio-osx`）与同目录的 `scripts/lg-display-toggle.py`（通过 `CoreGraphics` 私有 API `CGSConfigureDisplayEnabled` 软断开/重连显示器），通过状态文件 `~/.lg-display-mode` 与 `~/.lg-display-id` 在 `mac`（DP1）/ `ps4`（HDMI1）/ `switch`（HDMI2）之间切换显示输入源、软连接状态与音频输出。
 
 ## 4. 部署方式与安全边界
 

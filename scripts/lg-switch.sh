@@ -2,46 +2,69 @@
 
 set -u
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DISPLAY_NAME="LG ULTRAGEAR"
+DISPLAY_VENDOR="7789"
+DISPLAY_MODEL="23661"
+DISPLAY_SERIAL="337163"
+DISPLAY_AN_SERIAL="311NTFA9X163"
+DISPLAY_BASIC_SELECTOR="basic=${DISPLAY_VENDOR}:${DISPLAY_MODEL}:${DISPLAY_SERIAL}"
+DISPLAY_SERIAL_SELECTOR="serial=${DISPLAY_AN_SERIAL}"
+DISPLAY_TOGGLE="$SCRIPT_DIR/lg-display-toggle.py"
+PYTHON_BIN="/usr/bin/python3"
 STATE_FILE="$HOME/.lg-display-mode"
 
-# LG Alternate DDC input values
-INPUT_MAC="0xD0"      # DisplayPort 1
-INPUT_PS4="0x90"      # HDMI 1
-INPUT_SWITCH="0x91"   # HDMI 2
+# LG Alternate DDC input values (decimal for m1ddc input-alt)
+INPUT_MAC="208"       # 0xD0: DisplayPort 1
+INPUT_PS4="144"       # 0x90: HDMI 1
+INPUT_SWITCH="145"    # 0x91: HDMI 2
 
 # macOS audio output device names
 AUDIO_MAC="LG ULTRAGEAR"
 AUDIO_OTHER="LG HDR 4K"
 
 # --------------------------------------------------
-# Find betterdisplaycli
+# Find dependencies
 # --------------------------------------------------
 
-find_cli() {
-    if command -v betterdisplaycli >/dev/null 2>&1; then
-        command -v betterdisplaycli
+find_m1ddc() {
+    if command -v m1ddc >/dev/null 2>&1; then
+        command -v m1ddc
         return 0
     fi
 
-    if [ -x "/opt/homebrew/bin/betterdisplaycli" ]; then
-        echo "/opt/homebrew/bin/betterdisplaycli"
+    if [ -x "/opt/homebrew/bin/m1ddc" ]; then
+        echo "/opt/homebrew/bin/m1ddc"
         return 0
     fi
 
-    if [ -x "/usr/local/bin/betterdisplaycli" ]; then
-        echo "/usr/local/bin/betterdisplaycli"
+    if [ -x "/usr/local/bin/m1ddc" ]; then
+        echo "/usr/local/bin/m1ddc"
         return 0
     fi
 
     return 1
 }
 
-CLI="$(find_cli)" || {
-    echo "错误：找不到 betterdisplaycli"
-    echo "请确认 BetterDisplay CLI 已安装并可执行。"
+DDC_CLI="$(find_m1ddc)" || {
+    echo "错误：找不到 m1ddc"
+    echo "请先安装：brew install m1ddc"
     exit 1
 }
+
+if [ ! -f "$DISPLAY_TOGGLE" ]; then
+    echo "错误：找不到显示器软断开工具：$DISPLAY_TOGGLE"
+    exit 1
+fi
+
+if [ ! -x "$PYTHON_BIN" ]; then
+    PYTHON_BIN="$(command -v python3 || true)"
+fi
+
+if [ -z "$PYTHON_BIN" ]; then
+    echo "错误：找不到 python3"
+    exit 1
+fi
 
 find_audio_cli() {
     if command -v SwitchAudioSource >/dev/null 2>&1; then
@@ -85,24 +108,26 @@ get_saved_state() {
 }
 
 connect_lg() {
-    "$CLI" set \
-        -namelike="$DISPLAY_NAME" \
-        -connected=on
+    "$PYTHON_BIN" "$DISPLAY_TOGGLE" \
+        --vendor "$DISPLAY_VENDOR" \
+        --model "$DISPLAY_MODEL" \
+        --serial "$DISPLAY_SERIAL" \
+        on
 }
 
 disconnect_lg() {
-    "$CLI" set \
-        -namelike="$DISPLAY_NAME" \
-        -connected=off
+    "$PYTHON_BIN" "$DISPLAY_TOGGLE" \
+        --vendor "$DISPLAY_VENDOR" \
+        --model "$DISPLAY_MODEL" \
+        --serial "$DISPLAY_SERIAL" \
+        off
 }
 
 set_input() {
     local input="$1"
 
-    "$CLI" set \
-        -namelike="$DISPLAY_NAME" \
-        -ddcAlt="$input" \
-        -vcp=inputSelectAlt
+    "$DDC_CLI" display "$DISPLAY_BASIC_SELECTOR" set input-alt "$input" >/dev/null || \
+        "$DDC_CLI" display "$DISPLAY_SERIAL_SELECTOR" set input-alt "$input" >/dev/null
 }
 
 set_audio_output() {
@@ -238,6 +263,7 @@ switch_next() {
 show_status() {
     echo "保存的模式：$(get_saved_state)"
     echo "状态文件：$STATE_FILE"
+    echo "显示器状态：$("$PYTHON_BIN" "$DISPLAY_TOGGLE" --vendor "$DISPLAY_VENDOR" --model "$DISPLAY_MODEL" --serial "$DISPLAY_SERIAL" status)"
 }
 
 show_usage() {

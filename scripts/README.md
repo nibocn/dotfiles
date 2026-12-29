@@ -49,3 +49,28 @@ pkill -f auto_switch_theme.sh
 
 - 安装后在「系统设置 → 通用 → 登录项与扩展 → Background App Activity」中会显示为 `appearance-watcher`。
 - 如需更新监听器或 plist 配置，重新执行 `~/.local/dotfiles/scripts/auto_switch_theme.sh install` 即可自动重新编译、覆盖并重新加载。
+
+## LG 显示器输入源与音频切换
+
+由 `lg-switch.sh` 与 `lg-display-toggle.py` 配合完成（不依赖 BetterDisplay Pro）：
+
+- **DDC 输入源切换**：使用 `m1ddc`（`brew install m1ddc`）调用 LG 的 `input-alt`（`208`=DP1、`144`=HDMI1、`145`=HDMI2）。
+- **软断开 / 重连**：使用 `lg-display-toggle.py` 调用 macOS `CoreGraphics` 私有 API `CGSConfigureDisplayEnabled`（默认会话级 `kCGConfigureForSession`，并将最近一次 `displayID` 缓存到 `~/.lg-display-id` 以便断连后恢复，且阻止断开最后一个活跃显示器）。
+- **音频输出切换**：使用 `SwitchAudioSource`（`brew install switchaudio-osx`）。
+
+### 常用命令
+
+```bash
+# 按模式切换（mac / ps4 / switch / next）
+~/.local/dotfiles/scripts/lg-switch.sh switch
+~/.local/dotfiles/scripts/lg-switch.sh mac
+
+# 查看当前保存的模式与显示器软连接状态
+~/.local/dotfiles/scripts/lg-switch.sh status
+
+# 单独查看或控制显示器软断开
+/usr/bin/python3 ~/.local/dotfiles/scripts/lg-display-toggle.py list
+/usr/bin/python3 ~/.local/dotfiles/scripts/lg-display-toggle.py status
+/usr/bin/python3 ~/.local/dotfiles/scripts/lg-display-toggle.py off
+/usr/bin/python3 ~/.local/dotfiles/scripts/lg-display-toggle.py on
+```
